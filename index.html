@@ -312,19 +312,18 @@ function ask(text){return new Promise(res=>{$("mText").textContent=text;$("modal
 
 /* ---------- 채점: 정답 원 하나당 한 번만 인정, 나머지는 오답 ---------- */
 function grade(round, marks){
-  const R = getRound(round), used = new Set(); let correct = 0;
-  const res = marks.map(m => {
-    let best=-1, bd=9;
-    R.ans.forEach(([cx,cy,rx,ry],i)=>{
-      if(used.has(i)) return;
-      const RX=Math.max(rx*1.2,0.03), RY=Math.max(ry*1.2,0.03*R.ar);
-      const d=((m.x-cx)/RX)**2+((m.y-cy)/RY)**2;
-      if(d<=1 && d<bd){bd=d;best=i}
-    });
-    if(best>=0){used.add(best);correct++;return true}
-    return false;
-  });
-  const wrong = marks.length - correct;
+  const R = getRound(round);
+  // 표시마다 넓힌 정답 범위 안에 드는 정답 목록
+  const ok = marks.map(m => R.ans.map(([cx,cy,rx,ry],i)=>{
+    const RX=Math.max(rx*1.5,0.045), RY=Math.max(ry*1.5,0.045*R.ar);
+    return ((m.x-cx)/RX)**2+((m.y-cy)/RY)**2<=1 ? i : -1}).filter(i=>i>=0));
+  // 정답 하나는 표시 하나에만 인정, 맞는 개수가 가장 많아지게 짝짓기
+  const owner = new Array(R.ans.length).fill(-1);
+  const tryMark = (k, seen) => { for(const a of ok[k]){ if(seen[a]) continue; seen[a]=1;
+      if(owner[a]<0 || tryMark(owner[a], seen)){ owner[a]=k; return true } } return false };
+  marks.forEach((_,k)=>tryMark(k, []));
+  const res = marks.map((_,k)=>owner.includes(k));
+  const correct = res.filter(Boolean).length, wrong = marks.length - correct;
   return {correct, wrong, score: correct - wrong, hits: res};
 }
 
